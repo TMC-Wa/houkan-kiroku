@@ -1,0 +1,882 @@
+<meta charset="utf-8">
+<!-- 訪問看護 記録支援（試作版）　版 2026.12.19_v1.0
+     変更：検索エンジンに載らないよう検索よけ（noindex）を追加 -->
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>訪問看護　記録支援</title>
+<meta name="apple-mobile-web-app-title" content="記録支援">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d8576">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="claude:search" content="訪問看護　記録支援は、訪問看護の記録を話して残す試作ツール。タナーの臨床判断モデル（気づき・解釈・反応・省察）、SOAP、SBAR、相談事例のナレッジ候補から記録形式を複数選び、項目ごとに音声入力できる。タナーの内容からSOAP・SBARを自動で下書きし、端末に自動・手動で保存、終了処理をした記録を過去の記録としていつでも閲覧できる。スマホ・iPad・PCで使える看護記録アプリ。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 看護師が訪問の合間に片手で使う記録アプリ
+   IDEA 色分けされた看護記録用紙の束。タナー＝緑、SOAP＝青、SBAR＝橙、ナレッジ＝紫
+   PICTURE 選んだ記録形式のシートが縦に並び、下に常に音声入力のバー
+   COLOUR やわらかい白緑の地、落ち着いた青緑、形式ごとの4色、録音は赤
+   TYPE Zen Kaku Gothic New 700 + BIZ UDPGothic（読みやすいUDフォント）
+   LAYOUT PC：記録シート＋右に操作パネル。iPad・スマホ：1列＋下に固定の操作バー（スマホはさらに下にタブ） */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f8f7,#0e1514);--surface:light-dark(#ffffff,#162120);--ink:light-dark(#1b2b29,#e5efed);--mute:light-dark(#5a6d69,#9db1ad);--ph:light-dark(#aab8b5,#53625f);--line:light-dark(#d7e4e1,#2a3836);
+--pri:light-dark(#1d8576,#4cc6b4);--pribg:light-dark(#e2f2ef,#142e2a);--onpri:light-dark(#ffffff,#0a1413);--rec:light-dark(#d9474e,#ff8a8e);
+--tan:light-dark(#1d8576,#4cc6b4);--soap:light-dark(#2f68c9,#86a9f0);--sbar:light-dark(#c9671f,#f0a868);--know:light-dark(#7d52b8,#b99be6);--warnbg:light-dark(#fff3e6,#2b1f12);--tabh:0px;
+--i1:light-dark(#2f6fd0,#8db0f2);--i2:light-dark(#1f7a43,#6fd394);--i3:light-dark(#b9560f,#f3a66a);--i4:light-dark(#b23c78,#f28dbd);--onic:light-dark(#ffffff,#0d1514)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:"Zen Kaku Gothic New","BIZ UDPGothic",sans-serif;line-height:1.25;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(24px,3.2vw,32px)}
+h2{font-size:19px}
+.gut{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 16px;min-height:48px;cursor:pointer;font-weight:700}
+button:hover{border-color:var(--pri)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--pri) 45%,transparent);outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--pri);border-color:var(--pri);color:var(--onpri)}
+.ghost{background:transparent;border-color:var(--line);min-height:40px;padding:6px 12px;font-size:14px}
+.danger{color:var(--rec)}
+select,input[type=search],input[type=text],textarea{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;font-size:16px}
+select{min-height:48px}
+textarea{resize:vertical;line-height:1.65}
+textarea::placeholder,input::placeholder{color:var(--ph);opacity:1}
+.small{font-size:14px;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lbl{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+/* header & nav */
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding-block:12px}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Zen Kaku Gothic New",sans-serif;font-weight:700;font-size:19px}
+.brand svg{flex:none}
+.top .wrap>.brand{margin-right:auto}
+#installBtn{white-space:nowrap}
+.brand small{display:block;font-family:"BIZ UDPGothic",sans-serif;font-weight:400;font-size:12px;color:var(--mute)}
+.nav{display:flex;gap:4px;background:var(--pribg);padding:4px;border-radius:12px}
+.nav a,.tabbar a{text-decoration:none;color:var(--mute);font-weight:700;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:6px}
+.nav a{padding:10px 16px;min-height:44px}
+.nav a[aria-current=page]{background:var(--surface);color:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabbar{display:none}
+.banner{background:var(--warnbg);border-left:4px solid var(--sbar);padding:10px 14px;border-radius:6px;font-size:14px;margin-top:14px}
+main{padding-block:20px 40px}
+.view[hidden]{display:none!important}
+/* record view */
+.rec{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.vh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.vh p{margin:4px 0 0}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.fmtbar{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{border:2px solid color-mix(in srgb,var(--c) 40%,var(--line));color:var(--c);background:var(--surface);border-radius:999px;padding:8px 16px;min-height:44px;display:flex;align-items:center;gap:8px}
+.chip::before{content:"";width:18px;height:18px;border-radius:5px;border:2px solid var(--c);flex:none}
+.chip[aria-pressed=true]{background:var(--c);color:var(--onpri);border-color:var(--c)}
+.chip[aria-pressed=true]::before{background:var(--onpri);border-color:var(--onpri);box-shadow:inset 0 0 0 3px var(--c)}
+.autosw{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px}
+.autosw input{width:22px;height:22px;flex:none}
+.sec{background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--c);border-radius:14px;padding:16px;margin-top:16px}
+.sec-h{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:space-between;align-items:start;margin-bottom:8px}
+.sec-h h2{color:var(--c)}
+.sec-h p{margin:2px 0 0}
+.fd{--ic:var(--c);border-radius:12px;padding:10px;margin:0 -10px;border:2px solid transparent}
+.fd.act{border-color:var(--ic);background:color-mix(in srgb,var(--ic) 7%,var(--surface))}
+.fd .num{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:7px;background:var(--ic);color:var(--onic);font-size:14px;font-weight:700;align-self:center}
+.fd label{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;cursor:pointer}
+.fd label b{font-family:"Zen Kaku Gothic New",sans-serif;font-size:18px;color:var(--ic)}
+.fd label i{font-style:normal;font-size:12px;color:var(--mute)}
+.fd{position:relative}
+.fd label{padding-right:190px}
+/* 音声入力中は、入力先の項目の参考例を消す（話した内容と見分けやすくする） */
+body.listening .fd.act :is(textarea,input)::placeholder{color:transparent}
+.ftools{position:absolute;top:8px;right:8px;display:flex;gap:4px}
+.ftools button{min-height:36px;padding:2px 10px;font-size:13px;background:var(--surface)}
+.ftools .ficon{min-width:40px;padding:0;font-size:18px;line-height:1}
+.fclr{color:var(--rec)}
+.fd .hint{display:block;font-size:13px;color:var(--mute);margin:2px 0 6px}
+.badge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c)}
+.badge.man{background:var(--warnbg);color:var(--sbar)}
+.fd textarea{min-height:120px}
+.fd textarea,.fd input[type=text]{border-left:6px solid var(--ic)}
+.sec[data-fmt=tanner] .fd textarea{min-height:180px}
+.fd input[type=text]{min-height:48px}
+.knowfoot{border-top:1px dashed var(--line);margin-top:10px;padding-top:12px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:8px 0}
+.check input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.saved{color:var(--pri);font-weight:700;font-size:14px}
+.aibox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:16px}
+.aibox summary{cursor:pointer;font-weight:700;min-height:32px}
+/* side / actions */
+.side{position:sticky;top:16px;display:grid;gap:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.actions{display:grid;gap:10px}
+.microw{display:flex;gap:6px}
+.microw .nav-f{width:48px;padding:0;flex:none;font-size:22px;color:var(--mc,var(--rec));border-color:color-mix(in srgb,var(--mc,var(--rec)) 45%,var(--line))}
+.mic{flex:1;background:var(--mc,var(--rec));border-color:var(--mc,var(--rec));color:var(--onic);transition:background-color .2s;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;padding:6px 10px;min-height:60px}
+.mic small{font-weight:400;font-size:12px;opacity:.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mic.on{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--mc,var(--rec)) 30%,transparent)}}
+@media(prefers-reduced-motion:reduce){.mic.on{animation:none}}
+.btn2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.partial{font-size:14px;color:var(--mute);min-height:1.4em;margin:0}
+.st{font-size:13px;color:var(--mute);margin:0}
+.micmsg{font-size:13px;line-height:1.5;color:var(--sbar);font-weight:700;margin:0}
+.micmsg:empty{display:none}
+/* history */
+.hist{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}
+.filters{display:flex;gap:4px;background:var(--pribg);padding:4px;border-radius:12px;margin-bottom:10px}
+.filters button{flex:1;border:0;background:transparent;min-height:40px;color:var(--mute)}
+.filters button[aria-pressed=true]{background:var(--surface);color:var(--pri)}
+.hlist{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.hitem{width:100%;text-align:left;font-weight:400;display:grid;gap:4px;padding:12px 14px;border-radius:12px}
+.hitem[aria-current=true]{border-color:var(--pri);box-shadow:inset 4px 0 0 var(--pri)}
+.hitem .when{font-weight:700}
+.hitem .prev{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:1px 10px;background:var(--pribg);color:var(--pri)}
+.tag.draft{background:var(--warnbg);color:var(--sbar)}
+.hd{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.ro{border-top:6px solid var(--c);border-radius:12px;background:color-mix(in srgb,var(--c) 4%,var(--surface));padding:12px 14px;margin-top:14px}
+.ro h3{color:var(--c);font-size:17px;margin-bottom:6px}
+.ro dl{margin:0}
+.ro dt{font-weight:700;font-size:14px;color:var(--c);margin-top:8px}
+.ro dd{margin:2px 0 0;white-space:pre-wrap}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mute);background:var(--surface)}
+.manage{margin-top:16px}
+.manage summary{cursor:pointer;font-weight:700;min-height:32px}
+.back{display:none}
+.exp{border-top:1px dashed var(--line);margin-top:16px;padding-top:12px}
+.exp .row button{min-height:44px;font-size:14px}
+.bulk{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.bulk .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+@media print{
+ body{background:#fff;color:#000}
+ body *{visibility:hidden}
+ #hDetail,#hDetail *{visibility:visible}
+ #hDetail{position:absolute;left:0;top:0;width:100%;border:0;padding:0;background:#fff}
+ #hDetail button,#hDetail .exp,#hDetail .back{display:none!important}
+ .ro{break-inside:avoid;background:#fff}
+ .toast,.modal,.tabbar,.actions{display:none!important}
+}
+.filebox p{margin:0 0 8px;font-size:14px}
+.filebox .row button{min-height:44px;font-size:14px}
+.filebox .fok{color:var(--pri)}
+.filebox .fwarn{color:var(--sbar)}
+/* knowledge */
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.kc{background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--know);border-radius:14px;padding:16px}
+.kc h3{font-size:17px;margin-bottom:6px}
+.kc dt{font-weight:700;color:var(--know);font-size:13px;margin-top:8px}
+.kc dd{margin:2px 0 0;white-space:pre-wrap}
+.kc dl{margin:0;font-size:15px}
+.ktags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ktags span,.tchip{font-size:12px;background:color-mix(in srgb,var(--know) 14%,var(--surface));color:var(--know);border-radius:999px;padding:2px 10px}
+.tchip{border:1px solid transparent;min-height:36px;padding:4px 14px;font-size:13px}
+.tchip[aria-pressed=true]{background:var(--know);color:var(--onpri)}
+/* modal & toast */
+.modal{position:fixed;inset:0;background:rgba(10,20,18,.45);display:grid;place-items:center;padding:16px;z-index:50}
+.dlg{background:var(--surface);border-radius:16px;padding:20px;max-width:520px;width:100%;max-height:calc(100svh - 32px);overflow:auto}
+.dlg h2{margin-bottom:8px}
+.dlg .btn2{margin-top:16px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100vw - 32px);font-size:15px}
+.toast button{min-height:36px;padding:4px 12px;background:transparent;color:inherit;border-color:currentColor}
+/* tablet & phone */
+@media(max-width:1023px){
+.rec{grid-template-columns:minmax(0,1fr)}
+.side{position:static}
+.actions{position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom,0px));z-index:30;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06);padding:8px max(4vw,12px);grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.actions .partial,.actions .st,.actions .micmsg{grid-column:1/-1}
+.actions .partial:empty,.actions .st{display:none}
+.btn2{grid-template-columns:auto auto}
+.btn2 button{padding-inline:14px}
+main{padding-bottom:150px}
+.toast{bottom:calc(var(--tabh) + 96px + env(safe-area-inset-bottom,0px))}
+.hist{grid-template-columns:minmax(0,1fr)}
+.hist.showing .hl{display:none}
+.hist:not(.showing) .hd{display:none}
+.back{display:inline-flex}
+}
+@media(max-width:767px){
+:root{--tabh:64px}
+.nav{display:none}
+.tabbar{display:grid;grid-template-columns:repeat(3,1fr);position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar a{flex-direction:column;gap:2px;font-size:12px;min-height:64px;border-radius:0}
+.tabbar a[aria-current=page]{color:var(--pri)}
+.tabbar svg{width:24px;height:24px}
+.meta{grid-template-columns:minmax(0,1fr)}
+main{padding-bottom:calc(170px + env(safe-area-inset-bottom,0px))}
+.sec{padding:14px}
+.microw .nav-f{width:40px}
+}
+</style>
+
+<header class="top gut"><div class="wrap">
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--pri)"/><rect x="13" y="6" width="8" height="14" rx="4" fill="var(--onpri)"/><path d="M9.5 16a7.5 7.5 0 0 0 15 0M17 23.5V28M12.5 28h9" stroke="var(--onpri)" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg><div>訪問看護　記録支援<small>試作版・架空の事例で試してください　<span id="appVer">版 2026.12.19_v1.0</span></small></div></div>
+  <button id="installBtn" class="ghost" hidden>アプリとしてインストール</button>
+  <nav class="nav" aria-label="画面"><a href="#record">記録する</a><a href="#history">過去の記録</a><a href="#knowledge">ナレッジ</a></nav>
+</div></header>
+
+<main class="gut"><div class="wrap">
+  <div id="storeWarn" class="banner" hidden></div>
+
+  <!-- 記録する -->
+  <section id="v-record" class="view">
+    <div class="vh">
+      <div><h1>記録する</h1><p class="small" id="recInfo"></p></div>
+      <div class="row"><button id="resetRec" class="ghost danger">全部リセット</button><button id="newRec" class="ghost">＋ 新しい記録</button></div>
+    </div>
+    <div class="rec">
+      <div>
+        <div class="meta">
+          <div><label class="lbl" for="scene">記録の場面</label><select id="scene"><option>訪問後のふり返り</option><option>所長・管理者への電話相談</option><option>主治医への報告・指示受け</option><option>急変時の対応</option></select></div>
+          <div><label class="lbl" for="sym">主な症状（参考例が切り替わります）</label><select id="sym"></select></div>
+          <div><label class="lbl" for="to">SBARの報告先</label><select id="to"><option>主治医</option><option>所長・管理者</option><option>ケアマネジャー</option><option>ステーション内のチーム</option></select></div>
+        </div>
+        <div class="fmtbar">
+          <span class="lbl" id="fmtLbl">記録する形式（いくつでも選べます）</span>
+          <div class="chips" id="chips" role="group" aria-labelledby="fmtLbl"></div>
+          <label class="autosw"><input type="checkbox" id="autoOn"> タナーの内容から、SOAP・SBAR・ナレッジ候補を自動で下書きする（AIなし・端末内で処理）</label>
+          <p class="small" style="margin:8px 0 0">薄いグレーの文は参考例です。入力すると消え、記録には含まれず、編集やコピーもできません。入れたい項目をタップしてから音声入力してください。</p>
+        </div>
+        <div id="micNote" class="banner" hidden></div>
+        <div id="secs"></div>
+        <details class="aibox" id="aiBox">
+          <summary>AIで整える（任意）</summary>
+          <p class="small">入力した内容をClaude（Anthropic社のサービス）に送り、記録らしい文体のSOAP・SBARとナレッジ候補を作ります。外部サービスに送信されるため、施設の規程で認められている場合だけ使ってください。ページを公開し、claude.aiで開いたときだけ使えます。</p>
+          <label class="check"><input type="checkbox" id="aiOn"> 外部に送信されることを理解したうえで、AIを使う</label>
+          <div class="row"><button id="gen" style="flex:1" disabled>AIで整える</button><button id="stopGen" hidden>中止</button></div>
+          <div id="pii" class="banner" hidden></div>
+          <p id="genStatus" class="small" aria-live="polite"></p>
+        </details>
+      </div>
+      <aside class="side">
+        <div class="actions" id="actions">
+          <div class="microw">
+            <button class="nav-f" id="prevF" aria-label="前の項目へ">‹</button>
+            <button id="mic" class="mic"><span id="micLbl">● 音声入力</span><small id="actLbl"></small></button>
+            <button class="nav-f" id="nextF" aria-label="次の項目へ">›</button>
+          </div>
+          <div class="btn2"><button id="saveBtn">保存</button><button id="finBtn" class="pri">終了</button></div>
+          <p class="partial" id="partial" aria-live="polite"></p>
+          <p class="micmsg" id="micMsg" role="status"></p>
+          <p class="st" id="saveSt"></p>
+        </div>
+        <div class="panel info">
+          <h2 style="font-size:16px;margin-bottom:6px">データの保存先</h2>
+          <div class="filebox"></div>
+          <p class="small" style="margin:10px 0 0">「終了」すると記録が確定し、「過去の記録」でいつでも見られます。データファイルには記録がそのまま入ります。共用の端末や共有フォルダでは使わないでください。</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 過去の記録 -->
+  <section id="v-history" class="view" hidden>
+    <div class="vh"><div><h1>過去の記録</h1><p class="small">この端末に保存した記録です。下書きは続きを書け、終了した記録は確定済みとして閲覧できます。</p></div></div>
+    <div class="hist" id="hist">
+      <div class="hl">
+        <div class="filters" id="hFilter"><button data-f="all" aria-pressed="true">すべて</button><button data-f="draft" aria-pressed="false">下書き</button><button data-f="done" aria-pressed="false">終了</button></div>
+        <input type="search" id="hq" placeholder="ことばで探す（例：浮腫、主治医）" aria-label="記録を探す">
+        <ul class="hlist" id="hList"></ul>
+        <details class="manage panel">
+          <summary>データの管理（保存先・書き出し・読み込み）</summary>
+          <div class="filebox" style="margin:8px 0 12px"></div>
+          <p class="small">書き出したファイルには記録の内容がそのまま入ります。保管場所に注意してください。</p>
+          <div class="row"><button id="exportBtn" class="ghost">バックアップ（このアプリ用）を書き出す</button><label class="ghost" style="display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 12px;min-height:40px;font-size:14px;font-weight:700;cursor:pointer">読み込む<input type="file" id="importIn" accept="application/json,.json" hidden></label><button id="wipeBtn" class="ghost danger">すべて削除</button></div>
+          <p class="small" id="manageSt"></p>
+          <div class="bulk">
+            <h3 style="font-size:16px;margin-bottom:4px">終了した記録をまとめて書き出す</h3>
+            <p class="small" style="margin:0">ほかのPCで記録したり、保管したりするための、読みやすい形のファイルです。</p>
+            <div class="two"><div><label class="lbl" for="bPer">期間</label><select id="bPer"><option value="7">直近7日</option><option value="month" selected>今月</option><option value="prev">先月</option><option value="all">すべて</option></select></div>
+            <div><label class="lbl" for="bFmt">形式</label><select id="bFmt"><option value="txt">テキスト（.txt）</option><option value="csv">Excel用（.csv）</option></select></div></div>
+            <div class="row"><button id="bSave" class="pri">ファイルに保存</button><button id="bShare" hidden>共有（メール・AirDropなど）</button></div>
+            <p class="small" id="bSt" style="margin:6px 0 0"></p>
+          </div>
+        </details>
+      </div>
+      <div class="hd" id="hDetail"></div>
+    </div>
+  </section>
+
+  <!-- ナレッジ -->
+  <section id="v-knowledge" class="view" hidden>
+    <div class="vh"><div><h1>相談事例ナレッジ</h1><p class="small">記録の「ナレッジ候補」で「相談事例ナレッジに保存」を押した事例が、ここにたまります。新人教育や事例検討に使えます。</p></div>
+      <input type="search" id="kq" placeholder="ことばで探す（例：心不全）" aria-label="ナレッジを探す" style="max-width:320px"></div>
+    <div class="row" id="kTags"></div>
+    <div class="kgrid" id="kList"></div>
+    <div id="teamBox" hidden><h2 style="margin-top:28px">チームの共有ナレッジ</h2><p class="small" id="teamSt"></p><div class="kgrid" id="teamList"></div></div>
+  </section>
+</div></main>
+
+<nav class="tabbar" aria-label="画面">
+  <a href="#record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>記録する</a>
+  <a href="#history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>過去の記録</a>
+  <a href="#knowledge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3zM9.5 20.5h5"/></svg>ナレッジ</a>
+</nav>
+
+<div class="modal" id="modal" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"><h2 id="dlgT"></h2><div id="dlgB"></div><div class="btn2"><button id="dlgNo">戻る</button><button id="dlgOk" class="pri">OK</button></div></div></div>
+<div class="toast" id="toast" hidden role="status"><span id="toastT"></span><button id="toastB" hidden></button></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const use=n=>{try{return Promise.resolve(window.claude?.use?.(n)??null).catch(()=>null)}catch{return Promise.resolve(null)}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fmtD=ts=>{const d=new Date(ts);return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日(${'日月火水木金土'[d.getDay()]}) ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+
+// ── 参考例（placeholder として表示するだけ。値には入らない） ──
+const SYM={
+'全身状態（汎用）':{N:'例）前回訪問時と比べて、いつもと違う点\nバイタルサイン：BP 132/78、P 82 整、RR 18、SpO2 96%（室内気）、KT 36.6℃\n全身状態：表情・顔色、意識、活動量\n本人・家族の言葉：「最近だるくて横になっていることが多い」\n食事・水分、排泄、睡眠、服薬状況、皮膚、生活環境の変化',
+I:'例）何が起きているか：活動量と食事量の低下から、脱水や感染の初期症状の可能性を考える。\n根拠：前回より尿回数が減少、口腔内の乾燥あり。\n緊急度：バイタルは安定しており、本日中の受診は不要と判断。',
+R:'例）実施したケア：水分摂取を促し、摂取量の記録方法を家族に説明。\n報告・相談：管理者に状況を報告。\n多職種連携：ケアマネに食事量の低下を連絡。\n次回の予定：2日後に訪問し、体重・水分量・尿回数を再評価。',
+F:'例）ケアの結果：本人・家族の反応、症状の変化。\nふり返り：判断の根拠は十分だったか、見落としはなかったか。\n次に生かすこと：同じ場面で早めに確認すべき観察項目。\n学び：相談してよかった点、支援を受けたかった点。'},
+'呼吸困難・浮腫':{N:'例）前回より下肢の浮腫が増強、体重 +1.5kg/週。\nBP 150/88、P 96 不整、RR 24、SpO2 92%（室内気）、KT 36.5℃\n本人「夜、横になると息苦しい」（起坐呼吸）。両下肺に水泡音。\n食事摂取は半量、尿回数が減少。利尿剤の残薬が5日分ある。',
+I:'例）起坐呼吸・浮腫増強・体重増加・水泡音から、心不全増悪の可能性が高い。\n誘因：残薬から服薬アドヒアランスの低下を考える。\n緊急度：SpO2低下あり、本日中に主治医への報告が必要と判断。',
+R:'例）安楽な体位（ファウラー位）に調整。\n管理者に相談後、主治医へ電話報告し、利尿剤の調整について指示を受けた。\n服薬カレンダーでの確認方法を本人・家族に説明。ケアマネへ連絡。\n翌日に臨時訪問し再評価。夜間の悪化時の救急要請の基準を家族と共有。',
+F:'例）体重の推移を前回から家族と共有していれば、より早く気づけた可能性がある。\n残薬確認を毎回の観察項目に加える。\n迷った段階で管理者へ早めに相談したことで、主治医への報告内容を整理できた。'},
+'疼痛':{N:'例）腰部の痛み NRS 6/10（前回 3/10）。体動時に増強、安静時 NRS 4。\n痛みの性質：鈍い痛み、夜間に目が覚める。\nレスキュー薬の使用：昨日 3回（前回まで 1回/日）。\n表情が硬く、起き上がるのを嫌がる。排便なし 3日目。',
+I:'例）レスキュー使用回数の増加と NRS の上昇から、現在の鎮痛薬では疼痛コントロールが不十分と考える。\n便秘による腹部症状の影響も否定できない。\n緊急度：新たな神経症状はなく、当日中に主治医へ報告し薬剤調整を相談する段階と判断。',
+R:'例）安楽な体位を調整し、温罨法を実施。\n主治医へ疼痛評価（NRS・レスキュー使用回数）を報告し、定時薬の調整について指示を受けた。\n排便コントロールについて相談。痛みの記録方法を家族に説明。\n2日後に訪問し、疼痛を再評価。',
+F:'例）NRS とレスキュー回数で数値化して報告したことで、主治医の判断が早かった。\n便秘と痛みの関連を初回から確認すべきだった。\n次回から疼痛の記録表を家族と使う。'},
+'発熱':{N:'例）KT 38.2℃、P 104、RR 22、SpO2 94%（室内気）、BP 118/70。\n悪寒あり、痰がらみの咳が増えている。食事・水分摂取量が減少。\n尿の色が濃い。家族「昨日の夕方からぼんやりしている」。',
+I:'例）発熱・頻呼吸・痰の増加・SpO2低下から、誤嚥性肺炎などの呼吸器感染症の可能性を考える。\n意識の変化があり、脱水を伴っている可能性。\n緊急度：高い。速やかに主治医への報告が必要と判断。',
+R:'例）主治医へ電話報告し、往診（または受診）の指示を受けた。\nクーリング、口腔ケアと吸引を実施。\n水分摂取を促し、家族に観察点（呼吸・意識・尿量）と連絡の目安を説明。\n管理者・ケアマネへ連絡。翌日訪問して再評価。',
+F:'例）前回訪問時のむせ込みの増加を、誤嚥のサインとして共有できていなかった。\n食事形態と姿勢の見直しを多職種で検討する。\n夜間の急変に備えた連絡体制を家族と確認しておく。'},
+'食欲低下・脱水':{N:'例）食事摂取量 1/3程度が3日続いている。水分摂取量 約600mL/日。\n体重 −1.2kg/週。口腔内の乾燥、皮膚の張りの低下あり。\nBP 102/60（前回 128/74）、P 98、KT 37.0℃。尿回数が減少。\n本人「食べたくない」、家族「むせることが増えた」。',
+I:'例）摂取量の低下と血圧低下・頻脈から、脱水の進行を考える。\n原因：嚥下機能の低下、口腔内の問題、薬の副作用、気分の落ち込みなどの可能性。\n緊急度：意識は清明で経口摂取は可能。当日中に主治医へ報告し指示を仰ぐ段階と判断。',
+R:'例）主治医へ報告し、補液の要否と内服薬の見直しを相談。\n本人の好みに合わせた水分・補食を家族と検討。\n食事時の姿勢を調整し、口腔ケアを実施。嚥下評価をケアマネに提案。\n翌日訪問し、水分摂取量・尿回数・バイタルを再評価。',
+F:'例）摂取量を数値で記録していたため、変化に早く気づけた。\n「食べたくない」の背景（気分・痛み・義歯）をもう少し聞くべきだった。\n嚥下の評価を早めに多職種へつなぐことを次に生かす。'}};
+
+// ── 記録形式 [キー, 名前, 英語, 説明, 参考例] ──
+const FMT=[
+{id:'tanner',name:'タナーの臨床判断モデル',chip:'タナー（臨床判断）',c:'--tan',desc:'気づき→解釈→反応→省察の順に、症状をアセスメントします',fields:[
+ ['N','気づき','Noticing','いつもと違う点、観察・測定したこと、本人・家族の言葉'],['I','解釈','Interpreting','何が起きているか、その根拠、緊急度'],
+ ['R','反応','Responding','実施したケア、報告・相談、説明、次の予定'],['F','省察','Reflecting','ケアの結果、ふり返り、次に生かすこと']]},
+{id:'soap',name:'SOAP',chip:'SOAP',c:'--soap',desc:'カルテ用の記録です',fields:[
+ ['S','S 主観','Subjective','本人・家族の訴えや言葉','例）「夜、横になると息苦しい」\n家族「昨日から食事を残すようになった」'],
+ ['O','O 客観','Objective','観察・測定した事実','例）BP 150/88、P 96 不整、SpO2 92%、KT 36.5℃\n下肢浮腫の増強、体重 +1.5kg/週、両下肺に水泡音'],
+ ['A','A 評価','Assessment','看護の評価・判断','例）心不全増悪の可能性。服薬アドヒアランス低下が誘因と考える。'],
+ ['P','P 計画','Plan','実施したこと・今後の計画','例）主治医へ報告し利尿剤の調整の指示。翌日臨時訪問し再評価。服薬確認の方法を家族と共有。']]},
+{id:'sbar',name:'SBAR',chip:'SBAR',c:'--sbar',desc:'主治医・管理者などへの報告や連携に使います',fields:[
+ ['S','S 状況','Situation','何が起きているか（結論を先に）','例）心不全の方で、本日、息苦しさと浮腫の増強、体重増加がみられます。'],
+ ['B','B 背景','Background','背景・経過','例）80代、慢性心不全で訪問看護を利用中。利尿剤を内服中ですが残薬が多い状況です。'],
+ ['A','A 評価','Assessment','看護師の評価','例）SpO2 92%、両下肺に水泡音があり、心不全の増悪を疑います。'],
+ ['R','R 提案','Recommendation','提案・依頼','例）利尿剤の調整についてご指示をお願いします。明日再訪問してご報告します。']]},
+{id:'know',name:'ナレッジ候補',chip:'ナレッジ候補',c:'--know',desc:'相談事例として残し、教育や事例検討に生かします。個人が特定されないよう抽象化して書きます',fields:[
+ ['title','タイトル','','','例）心不全増悪の兆候があり、受診か在宅継続かで迷った場面'],
+ ['scene','どんな場面で','','','例）慢性心不全の高齢の方。訪問時に息苦しさと浮腫の増強がみられた'],
+ ['dilemma','何に迷ったか・支援を受けたかったこと','','','例）すぐ受診を勧めるべきか、在宅で様子を見てよいかの判断'],
+ ['consulted','誰に相談し、どんな支援を受けたか','','','例）管理者に電話で相談し、主治医への報告内容を一緒に整理した'],
+ ['decision','どう判断・対応したか','','','例）主治医へ報告し、利尿剤の調整と翌日の再評価の指示を受けた'],
+ ['learning','次に同じ場面で役立つポイント','','','例）体重の推移と残薬の確認を毎回の観察項目にする'],
+ ['tags','タグ（読点区切り）','','','例）心不全、服薬管理、主治医報告']]}];
+const FM=Object.fromEntries(FMT.map(f=>[f.id,f]));
+const KEYS=FMT.flatMap(f=>f.fields.map(x=>f.id+'.'+x[0]));
+const fname=k=>{const [f,x]=k.split('.');const d=FM[f];return (d.id==='tanner'?'タナー':d.chip)+'・'+d.fields.find(y=>y[0]===x)[1]};
+const TAGS=['心不全','呼吸','服薬','独居','認知症','褥瘡','転倒','疼痛','看取り','家族','急変','発熱','脱水','食事','排泄','嚥下','主治医','ケアマネ','ヘルパー','救急','精神','リハビリ','カテーテル','在宅酸素'];
+
+// ── 保存（この端末のブラウザ） ──
+const KEY='houkan-kiroku-v1';
+let store={records:[],knowledge:[],current:null},canStore=true;
+try{const s=localStorage.getItem(KEY);if(s){const o=JSON.parse(s);store.records=o.records||[];store.knowledge=o.knowledge||[];store.current=o.current||null}}catch{canStore=false}
+function persist(){queueWrite();try{localStorage.setItem(KEY,JSON.stringify(store));canStore=true;return true}catch{canStore=false;storeWarn();return false}}
+
+// ── データファイル（ダウンロードフォルダ） ──
+// Chrome・Edge（パソコン）：最初に一度だけ保存先ファイルを作ると、自動・手動の保存のたびに同じファイルへ書き込む
+// それ以外（iPhone・iPad・Androidなど）：「保存」のたびにデータファイルをダウンロードフォルダへ保存する
+const FSA=typeof window.showSaveFilePicker==='function';
+const FTYPES=[{description:'訪問看護 記録支援のデータ',accept:{'application/json':['.json']}}];
+let fh=null,fhOk=false,lastFile=0,wq=Promise.resolve(true);
+const payload=()=>JSON.stringify({app:'houkan-kiroku',name:'訪問看護　記録支援',version:1,savedAt:Date.now(),records:store.records,knowledge:store.knowledge},null,1);
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('houkan-kiroku',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbDo(mode,fn){try{const d=await idb();return await new Promise(res=>{const t=d.transaction('kv',mode);const q=fn(t.objectStore('kv'));t.oncomplete=()=>res(q?.result);t.onerror=t.onabort=()=>res(null)})}catch{return null}}
+const idbGet=k=>idbDo('readonly',s=>s.get(k)),idbSet=(k,v)=>idbDo('readwrite',s=>{try{return s.put(v,k)}catch{return null}}),idbDel=k=>idbDo('readwrite',s=>s.delete(k));
+function queueWrite(){if(!fh||!fhOk)return Promise.resolve(false);const h=fh;
+  wq=wq.then(async()=>{try{const w=await h.createWritable();await w.write(payload());await w.close();lastFile=Date.now();fileUI();return true}catch{if(fh===h)fhOk=false;fileUI();return false}});return wq}
+function downloadData(){const blob=new Blob([payload()],{type:'application/json'});const a=document.createElement('a');const d=new Date();
+  a.href=URL.createObjectURL(blob);a.download=`訪問看護記録支援_データ_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function connectNew(){try{const h=await window.showSaveFilePicker({suggestedName:'訪問看護記録支援_データ.json',startIn:'downloads',types:FTYPES});
+    fh=h;fhOk=true;await idbSet('file',h);persist();fileUI();toast('保存先のファイルを作りました。これから自動・手動の保存のたびに、このファイルへ書き込みます。');return true}
+  catch(e){if(e?.name!=='AbortError')toast('保存先を作れませんでした。');return false}}
+async function openExisting(){try{const [h]=await window.showOpenFilePicker({startIn:'downloads',types:FTYPES});const o=JSON.parse(await (await h.getFile()).text());const n=mergeData(o);
+    let ok=false;try{ok=(await h.requestPermission({mode:'readwrite'}))==='granted'}catch{}
+    if(!ok){persist();renderH();renderK();toast(`${n}件を取り込みました。書き込みが許可されなかったため、保存先には設定していません。`);return}
+    fh=h;fhOk=true;await idbSet('file',h);persist();renderH();renderK();fileUI();toast(`データファイルを開き、${n}件を取り込みました。これからはこのファイルへ保存します。`)}
+  catch(e){if(e?.name!=='AbortError')toast('開けませんでした。このアプリのデータファイルを選んでください。')}}
+async function reconnect(){if(!fh)return false;try{fhOk=(await fh.requestPermission({mode:'readwrite'}))==='granted'}catch{fhOk=false}fileUI();if(fhOk){await queueWrite();toast('保存を再開しました。')}return fhOk}
+function fileUI(){let s;
+  if(!FSA)s=`<p>このブラウザ（iPhone・iPad・Android、Safari、Firefoxなど）では、同じファイルへの自動書き込みは使えません。記録はこの端末のブラウザに自動保存され、<b>「保存」を押すたびにデータファイルがダウンロードフォルダに保存されます。</b></p><div class="row"><button data-fa="dl">今すぐダウンロードフォルダに保存</button></div>`;
+  else if(!fh)s=`<p class="fwarn"><b>保存先のファイルがまだありません。</b></p><p>最初に一度だけ、ダウンロードフォルダに保存先のファイルを作ってください。以後は自動保存と「保存」のたびに、そのファイルへ書き込みます（それまではこの端末のブラウザにだけ保存されます）。</p><div class="row"><button class="pri" data-fa="new">ダウンロードフォルダに保存先を作る</button><button data-fa="open">前に作ったデータファイルを開く</button></div>`;
+  else if(!fhOk)s=`<p class="fwarn"><b>保存先：${esc(fh.name)}</b></p><p>ブラウザを開き直したため、書き込みを再開するには許可が必要です。「保存を再開する」を押すか、「保存」を押してください。</p><div class="row"><button class="pri" data-fa="re">保存を再開する</button><button data-fa="off">保存先を解除</button></div>`;
+  else s=`<p class="fok"><b>保存先：${esc(fh.name)}</b></p><p>選んだフォルダ（通常はダウンロード）にあるこのファイルへ、自動・手動の保存のたびに書き込みます。${lastFile?'最終書き込み '+hm(lastFile):''}</p><div class="row"><button data-fa="new">別のファイルに変える</button><button data-fa="off">保存先を解除</button></div>`;
+  $$('.filebox').forEach(b=>b.innerHTML=s)}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fa]');if(!b)return;const a=b.dataset.fa;
+  if(a==='new')connectNew();else if(a==='open')openExisting();else if(a==='re')reconnect();
+  else if(a==='dl'){downloadData();toast('ダウンロードフォルダにデータファイルを保存しました。')}
+  else if(a==='off'){if(await dialog({title:'保存先を解除しますか',body:html('<p style="margin:0">ファイル自体は消えません。解除すると、記録はこの端末のブラウザにだけ保存されます。</p>'),ok:'解除する'})){fh=null;fhOk=false;await idbDel('file');fileUI()}}});
+function storeWarn(){const b=$('#storeWarn');b.hidden=canStore;b.textContent='この画面では端末に保存できません（プライベートブラウズ、またはブラウザの設定によるもの）。記録は閉じると消えます。'}
+const hasContent=r=>Object.values(r.f||{}).some(v=>v&&String(v).trim());
+function newRecord(prev){const now=Date.now();return{id:'r'+now.toString(36)+Math.random().toString(36).slice(2,6),createdAt:now,updatedAt:now,status:'draft',scene:prev?.scene||'訪問後のふり返り',sym:prev?.sym||'全身状態（汎用）',to:prev?.to||'主治医',formats:prev?.formats?[...prev.formats]:['tanner','soap'],auto:prev?.auto??true,f:{},manual:{},knowSaved:false}}
+let cur=store.records.find(r=>r.id===store.current&&r.status==='draft')||newRecord(store.records[0]);
+function upsert(r){const i=store.records.findIndex(x=>x.id===r.id);if(i<0)store.records.unshift(r);else store.records[i]=r}
+let saveT=0,lastSaved=0;
+function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(()=>saveNow(false),800)}
+function saveNow(manual){clearTimeout(saveT);if(!hasContent(cur)&&!manual){return}
+  cur.updatedAt=Date.now();upsert(cur);store.current=cur.id;const ok=persist();lastSaved=cur.updatedAt;
+  const where=fh&&fhOk?'・ファイル「'+fh.name+'」にも保存':!FSA&&manual?'・ダウンロードフォルダにも保存':'';
+  const msg=ok||where?(manual?'保存しました':'自動保存しました')+'（'+hm(lastSaved)+'）'+where:'保存できませんでした';$('#saveSt').textContent=msg;recInfo();
+  if(manual)toast(fh&&fhOk?`ダウンロードフォルダの「${fh.name}」に保存しました。`:!FSA?'ダウンロードフォルダにデータファイルを保存しました。':ok?'この端末のブラウザに保存しました。':'保存できませんでした。')}
+addEventListener('pagehide',()=>{if(hasContent(cur))saveNow(false)});
+// 同じ端末で2つの画面を開いたとき、もう一方の保存内容を取り込み、上書きで消えないようにする
+addEventListener('storage',e=>{if(e.key!==KEY)return;try{const o=JSON.parse(e.newValue||'{}');store.records=o.records||[];store.knowledge=o.knowledge||[];
+  if(!$('#v-history').hidden)renderH();if(!$('#v-knowledge').hidden)renderK()}catch{}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&hasContent(cur))saveNow(false)});
+
+// ── 記録画面を組み立てる ──
+$('#sym').innerHTML=Object.keys(SYM).map(k=>`<option>${esc(k)}</option>`).join('');
+$('#chips').innerHTML=FMT.map(f=>`<button class="chip" data-fmt="${f.id}" style="--c:var(${f.c})" aria-pressed="false">${f.chip}</button>`).join('');
+$('#secs').innerHTML=FMT.map(f=>`<section class="sec" data-fmt="${f.id}" style="--c:var(${f.c})" hidden>
+  <div class="sec-h"><div><h2>${f.name}</h2><p class="small">${f.desc}</p></div>
+   <div class="row">${f.id!=='tanner'?`<button class="ghost" data-reset="${f.id}" hidden>自動の内容に戻す</button>`:''}${f.id!=='know'?`<button class="ghost" data-copy="${f.id}">コピー</button>`:''}<button class="ghost danger" data-clear="${f.id}">リセット</button></div></div>
+  ${f.fields.map(([k,l,e,h,p],ix)=>{const key=f.id+'.'+k,id='f-'+f.id+'-'+k;const single=key==='know.title'||key==='know.tags';
+   return `<div class="fd" data-key="${key}"${f.id!=='know'?` style="--ic:var(--i${ix+1})"`:''}><label for="${id}">${f.id!=='know'?`<span class="num">${ix+1}</span>`:''}<b>${l}</b>${e?`<i>${e}</i>`:''}<span class="badge" data-badge="${key}" hidden></span></label><div class="ftools" data-k="${key}" hidden><button class="ghost ficon" data-fundo="${key}" aria-label="${l}を元に戻す" title="元に戻す" hidden>↶</button><button class="ghost ficon" data-fredo="${key}" aria-label="${l}をやり直す" title="やり直す" hidden>↷</button><button class="ghost fclr" data-fclear="${key}" aria-label="${l}をリセット" hidden>↺ リセット</button></div>${h?`<span class="hint">${h}</span>`:''}${single?`<input type="text" id="${id}" data-key="${key}">`:`<textarea id="${id}" data-key="${key}"></textarea>`}</div>`}).join('')}
+  ${f.id==='know'?`<div class="knowfoot"><p class="small" style="margin:0">「相談事例ナレッジに保存」を押すと、上の「ナレッジ」画面に追加されます（この端末に保存）。</p>
+   <label class="check"><input type="checkbox" id="anonOk"> 氏名・日付・地域・希少な情報などで個人が特定されないことを確認しました</label>
+   <label class="check" id="teamWrap" hidden><input type="checkbox" id="teamOn"> チームの共有ナレッジにも保存する（公開したページでのみ）</label>
+   <div class="row"><button id="saveK" class="pri" style="background:var(--know);border-color:var(--know)">相談事例ナレッジに保存</button><span class="saved" id="kSaved"></span></div>
+   <p class="small" id="kSt"></p></div>`:''}
+ </section>`).join('');
+FMT.forEach(f=>f.fields.forEach(([k,,,,p])=>{if(p){const el=$(`[data-key="${f.id}.${k}"]`,$('#secs'));if(el&&el.tagName!=='DIV')el.placeholder=p}}));
+const field=k=>$(`#secs [data-key="${k}"]:is(textarea,input)`);
+function setSym(){const s=SYM[cur.sym]||SYM['全身状態（汎用）'];FMT[0].fields.forEach(([k])=>field('tanner.'+k).placeholder=s[k])}
+
+let active='tanner.N';
+const visibleKeys=()=>KEYS.filter(k=>cur.formats.includes(k.split('.')[0]));
+function itemColor(k){const [f,x]=k.split('.');if(f==='know')return 'var(--know)';return `var(--i${FM[f].fields.findIndex(y=>y[0]===x)+1})`}
+function setActive(k){if(!k)return;active=k;$$('.fd').forEach(d=>d.classList.toggle('act',d.dataset.key===k));$('#actLbl').textContent='入力先：'+fname(k);$('#actions').style.setProperty('--mc',itemColor(k))}
+function ensureActive(){const v=visibleKeys();if(!v.includes(active))setActive(v[0]);else setActive(active)}
+function moveActive(d){const v=visibleKeys();const i=v.indexOf(active);const k=v[(i+d+v.length)%v.length];setActive(k);const el=field(k);el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+$('#prevF').onclick=()=>moveActive(-1);$('#nextF').onclick=()=>moveActive(1);
+
+function recInfo(){$('#recInfo').textContent=`${fmtD(cur.createdAt)} 作成・下書き`+(lastSaved?`・自動保存 ${hm(lastSaved)}`:hasContent(cur)?'':'・まだ入力がありません')}
+function fillEditor(){
+  $('#scene').value=cur.scene;$('#sym').value=cur.sym;$('#to').value=cur.to;$('#autoOn').checked=!!cur.auto;
+  $$('#chips .chip').forEach(b=>b.setAttribute('aria-pressed',cur.formats.includes(b.dataset.fmt)));
+  $$('#secs .sec').forEach(s=>s.hidden=!cur.formats.includes(s.dataset.fmt));
+  KEYS.forEach(k=>{field(k).value=cur.f[k]||''});
+  setSym();badges();$('#anonOk').checked=false;$('#kSaved').textContent=cur.knowSaved?'保存済み':'';$('#kSt').textContent='';
+  lastSaved=hasContent(cur)?cur.updatedAt:0;$('#saveSt').textContent='';recInfo();ensureActive();if(H.id!==cur.id)resetHist()}
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.fmt;
+  if(cur.formats.includes(id)){if(cur.formats.length===1){toast('少なくとも1つの形式を選んでください。');return}cur.formats=cur.formats.filter(x=>x!==id)}else cur.formats=FMT.map(f=>f.id).filter(x=>x===id||cur.formats.includes(x));
+  fillVisibility();scheduleSave()};
+function fillVisibility(){$$('#chips .chip').forEach(b=>b.setAttribute('aria-pressed',cur.formats.includes(b.dataset.fmt)));$$('#secs .sec').forEach(s=>s.hidden=!cur.formats.includes(s.dataset.fmt));ensureActive()}
+$('#scene').onchange=e=>{cur.scene=e.target.value;scheduleSave()};
+$('#sym').onchange=e=>{cur.sym=e.target.value;setSym();scheduleSave()};
+$('#to').onchange=e=>{cur.to=e.target.value;scheduleSave()};
+$('#autoOn').onchange=e=>{cur.auto=e.target.checked;if(cur.auto)derive();badges();scheduleSave()};
+
+// ── タナーから自動で下書き（AIなし・端末内） ──
+const sents=t=>String(t||'').replace(/[ \t　]+/g,' ').split(/(?<=[。！？\n])/).map(s=>s.trim()).filter(Boolean);
+const J=a=>a.join('\n');
+const FS=/「|」|と話|と訴|訴え|本人は|本人より|家族より|家族は|と言|とのこと|という/;
+const CHG=/増|悪|強く|強い|苦し|低下|急|いつもと|違う|変化|出現|痛|減/;
+const BG=/\d+代|独居|既往|病|症|不全|内服|服薬|利用中|治療中|残薬|飲め|経過/;
+function organize(f){
+  const n=sents(f['tanner.N']),i=sents(f['tanner.I']),r=sents(f['tanner.R']),fl=sents(f['tanner.F']);
+  const S=n.filter(s=>FS.test(s)),O=n.filter(s=>!FS.test(s));
+  let sS=n.filter(s=>CHG.test(s)&&!BG.test(s));if(!sS.length)sS=n.slice(0,2);
+  const sB=n.filter(s=>BG.test(s)&&!sS.includes(s));
+  const sA=[...i.filter(s=>!/迷|悩/.test(s)),...O.filter(s=>/\d/.test(s)&&!/\d+代/.test(s)&&!sS.includes(s))];
+  let sR=r.filter(s=>/指示|依頼|お願い|予定|再評価|訪問|報告|相談|連絡|確認|検討/.test(s));if(!sR.length)sR=r;
+  const all=[...n,...i,...r,...fl].join('');
+  return {'soap.S':J(S),'soap.O':J(O),'soap.A':J(i),'soap.P':J(r),'sbar.S':J(sS),'sbar.B':J(sB),'sbar.A':J(sA),'sbar.R':J(sR),
+    'know.scene':J(sB.length?sB:n.slice(0,1)),'know.dilemma':J([...i,...fl].filter(s=>/迷|悩|困っ|判断がつか|わから/.test(s))),
+    'know.consulted':J(r.filter(s=>/相談|助言|報告/.test(s))),'know.decision':J(r.filter(s=>!/相談|助言/.test(s))),'know.learning':J(fl),
+    'know.tags':TAGS.filter(w=>all.includes(w)).join('、')}}
+const AUTOK=Object.keys(organize({}));
+function derive(){if(!cur.auto)return;const d=organize(cur.f);AUTOK.forEach(k=>{if(cur.manual[k])return;cur.f[k]=d[k];const el=field(k);if(el.value!==d[k])el.value=d[k]})}
+function badges(){toolsUI();KEYS.forEach(k=>{const b=$(`[data-badge="${k}"]`);if(!b)return;const auto=AUTOK.includes(k)&&!cur.manual[k]&&cur.auto&&(cur.f[k]||'').trim();const man=AUTOK.includes(k)&&cur.manual[k]&&cur.auto;
+  b.hidden=!(auto||man);b.textContent=auto?'自動':'手で入力';b.classList.toggle('man',!!man)});
+  ['soap','sbar','know'].forEach(id=>{const btn=$(`[data-reset="${id}"]`);if(btn)btn.hidden=!(cur.auto&&AUTOK.some(k=>k.startsWith(id+'.')&&cur.manual[k]))})}
+$('#secs').addEventListener('input',e=>{const el=e.target.closest('[data-key]');if(!el||el.tagName==='DIV')return;const k=el.dataset.key;if(typeK!==k){flushType();base(k)}onField(k,el.value,true);recSoon(k)});
+$('#secs').addEventListener('focusin',e=>{const el=e.target.closest('[data-key]');if(el&&el.tagName!=='DIV')setActive(el.dataset.key)});
+function onField(k,v,user){cur.f[k]=v;if(user&&!k.startsWith('tanner.'))cur.manual[k]=true;if(k.startsWith('tanner.'))derive();badges();if(k.startsWith('know.')){cur.knowSaved=false;$('#kSaved').textContent=''}scheduleSave()}
+$('#secs').addEventListener('click',e=>{const r=e.target.closest('[data-reset]');if(r){const id=r.dataset.reset,ks=AUTOK.filter(k=>k.startsWith(id+'.'));flushType();ks.forEach(base);ks.forEach(k=>delete cur.manual[k]);derive();ks.forEach(fRec);badges();scheduleSave();return}
+  const fu=e.target.closest('[data-fundo]');if(fu){fUndo(fu.dataset.fundo);return}
+  const fr=e.target.closest('[data-fredo]');if(fr){fRedo(fr.dataset.fredo);return}
+  const fc=e.target.closest('[data-fclear]');if(fc){clearField(fc.dataset.fclear);return}
+  const cl=e.target.closest('[data-clear]');if(cl){clearSec(cl.dataset.clear);return}
+  const c=e.target.closest('[data-copy]');if(c)copySec(c.dataset.copy,cur,c)});
+
+// コピー（入力された文字だけ。参考例は含まれない）
+function secText(id,r){const d=FM[id];const lines=d.fields.map(([k,l])=>[l,(r.f[id+'.'+k]||'').trim()]).filter(x=>x[1]);if(!lines.length)return '';
+  return (id==='sbar'?`【${r.to}への報告】\n`:'')+lines.map(([l,v])=>`${l}：${v}`).join('\n')}
+async function copySec(id,r,btn){const t=secText(id,r);if(!t){toast('まだ内容がありません。');return}try{await navigator.clipboard.writeText(t);toast(FM[id].name+'をコピーしました。')}catch{toast('コピーできませんでした。文字を選んでコピーしてください。')}}
+
+// ── 音声入力：選んだ項目に入れる（このHTMLだけで動く。外部のClaude機能は使わない） ──
+// 1) ブラウザ内蔵の音声認識（Chrome・Edge・Safari）が使えればボタンで入力
+// 2) 使えない環境では、入力欄を開いてキーボードのマイク（スマホ標準の音声入力）に案内する
+const mic=$('#mic'),partial=$('#partial');
+let rec=null,S=null,micRec=null,want=false,restarts=0,srOff=false,gen=0;
+// Androidの Chrome は「続けて聞き取る」設定だと、前の文を繰り返した結果を返すことがあるため、1文ずつ聞き取って自動で再開する
+const ANDROID=/Android/i.test(navigator.userAgent);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+// 録音を始めた記録とちがう記録に切り替わっていたら、遅れて届いた文字は入れない
+// k：入れる項目。話し始めたときの入力先に入れる（話し終わる前に項目を切り替えても、前の文が次の項目に入らないように）
+const append=(t,k=active)=>{if(micRec&&micRec!==cur.id)return;const el=field(k);if(!el)return;flushType();base(k);el.value=el.value?el.value+t:t.trimStart();onField(k,el.value,true);fRec(k)};
+const idleLbl=()=>SR&&!srOff?'● 音声入力':'● 音声入力（キーボード）';
+// st：'off'＝止まっている／'wait'＝マイクの準備中（まだ話さない）／'on'＝聞き取り中
+const setOn=on=>{const st=on===true?'on':on||'off';mic.classList.toggle('on',st!=='off');document.body.classList.toggle('listening',st!=='off');
+  // ボタンの名前は「● 音声入力」「■ 止める」の2つだけ。マイクの準備中は、下の行に「準備中」と出す
+  $('#micLbl').textContent=st==='off'?idleLbl():'■ 止める';const W='マイクの準備中…（少しお待ちください）';partial.textContent=st==='wait'?W:st==='off'||partial.textContent===W?'':partial.textContent};
+// bar=true のときは、スマホでも見える下の操作バーにも出す（上のお知らせ欄は画面外になりやすいため）
+const say=(t,bar=false)=>{const n=$('#micNote');n.hidden=!t;n.textContent=t||'';$('#micMsg').textContent=bar?(t||''):''};
+const showPartial=p=>partial.textContent=p?'聞き取り中：'+p:'';
+// 確定する前に聞き取りが止まると（黙ったときの自動停止・「止める」・項目の切り替えなど）、聞き取り中の文字が消えてしまう。
+// 消えないよう、聞き取り中の文字を覚えておき、止まったときに、話し始めたときの項目に入れる
+function commitPend(x=S){if(!x)return;const t=x.pend.trim();x.pend='';if(x===S)showPartial('');if(t)append(t,x.pendK||active);x.pendK=null}
+function keyboardGuide(why){say((why?why+'。':'')+'入力欄が開いたら、キーボードのマイクを押して話してください（iPhone：キーボード右下のマイク／Android：キーボード上部のマイク）。',true);const el=field(active);el.focus();el.scrollIntoView({block:'center'})}
+function srFail(why){srOff=true;rec=null;S=null;want=false;setOn(false);keyboardGuide(why)}
+// 止めている途中の前回分（確定の結果を少しだけ待つ）
+let closing=null;
+function finishClosing(){const c=closing;if(!c)return;closing=null;clearTimeout(c.t);commitPend(c.s);c.s.dead=true;try{c.r.abort()}catch{}}
+function startSR(warm=false){
+  // 前回分がまだ止まりきっていなければ、すぐに締めてから始める（押してもすぐに始まらない問題の対策）
+  finishClosing();
+  let r;try{r=new SR()}catch{srFail('この開き方ではボタンでの音声入力が使えません');return}
+  rec=r;r.lang='ja-JP';r.continuous=!ANDROID;r.interimResults=true;r.maxAlternatives=1;
+  const g=++gen,x={g,pend:'',pendK:null,fin:new Set(),tk:new Map(),dead:false,started:false,tries:0,paused:warm};S=x;
+  const live=()=>!x.dead&&(x.g===gen||closing?.s===x);
+  const ready=()=>{if(x.g!==gen||x.started)return;x.started=true;if(x.paused)return;setOn('on');say('話してください。話している途中で項目をタップするか ‹ › を押すと、そこから先は選んだ項目に入ります。音声はブラウザの提供元（Google・Appleなど）のサービスで文字にされることがあります。')};
+  r.onstart=ready;r.onaudiostart=ready;
+  // 確定した文は「何番目の結果か」で1回だけ入れる（iPhoneなどで同じ結果が繰り返し届いても二重に入らない）
+  // 各結果は、最初に聞こえたときの入力先を覚えておき、そこへ入れる
+  r.onresult=e=>{if(!live())return;let p='',pk=null;if(x.g===gen){restarts=0;ready()}
+    // 一時停止中（止める→すぐ再開できるようマイクだけ動かしている間）に聞こえた言葉は捨てる
+    if(x.paused){for(let i=0;i<e.results.length;i++){if(x.fin.has(i))continue;x.tk.set(i,null);if(e.results[i].isFinal)x.fin.add(i)}x.pend='';return}
+    for(let i=0;i<e.results.length;i++){const q=e.results[i],t=q[0]?.transcript||'';
+      if(x.fin.has(i))continue;
+      if(!x.tk.has(i)||x.tk.get(i)===null)x.tk.set(i,active);
+      if(q.isFinal){x.fin.add(i);if(t.trim())append(t,x.tk.get(i))}else{p+=t;if(!pk)pk=x.tk.get(i)}}
+    x.pend=p;x.pendK=pk;if(x.g===gen)showPartial(p)};
+  // 始めた直後のマイクの取り合い（前回分がまだ止まりきっていない）は、少し待ってやり直す
+  const retry=()=>{if(x.dead||x.g!==gen||!want||x.tries>=12)return false;x.tries++;setTimeout(()=>{if(x.dead||x.g!==gen||!want)return;try{r.start()}catch{retry()}},200);return true};
+  r.onerror=e=>{if(x.g!==gen)return;const er=e.error;if(er==='no-speech')return;
+    // 一時停止中（裏での準備を含む）のエラーは知らせず静かに止める。次に押したときに改めて始める
+    if(x.paused&&er!=='aborted'&&er!=='audio-capture'){end(false);return}
+    if(!x.started&&(er==='aborted'||er==='audio-capture')){x.retrying=true;return}
+    if(er==='aborted')return;want=false;
+    if(er==='not-allowed'||er==='service-not-allowed')srFail(location.protocol==='file:'?'ファイルを直接開いた状態のため、ボタンでの音声入力が許可されませんでした':'マイクの使用が許可されていません（ブラウザや端末の設定でマイク・音声入力を許可すると、ボタンでも使えます）');
+    else if(er==='audio-capture')say('マイクが見つからないか、ほかのアプリが使用中です。もう一度押すか、キーボードのマイクを使ってください。',true);
+    else if(er==='network')say('通信できないため音声認識が止まりました。電波の良い場所でもう一度押すか、キーボードのマイクを使ってください。',true);
+    else say('音声認識が止まりました（'+er+'）。もう一度押すか、キーボードのマイクを使ってください。',true)};
+  // スマホ（特にiPhone）は少し黙ると自動で止まるため、「止める」を押すまで聞き取りを続ける
+  // 止まるたびに、確定しなかった聞き取り中の文字を入れてから再開する（再開すると結果の番号が0からになるため数え直す）
+  r.onend=()=>{if(closing?.s===x){clearTimeout(closing.t);closing=null;commitPend(x);x.dead=true;return}
+    if(x.dead||x.g!==gen)return;
+    if(x.retrying&&!x.started){x.retrying=false;if(retry())return}
+    if(!x.paused)commitPend(x);else x.pend='';x.fin=new Set();x.tk=new Map();
+    // 一時停止中に入力欄でキーボードを使っている間は、再開しない（キーボードのマイクと取り合わないように）。入力欄から離れたら準備し直す
+    if(x.paused&&fieldFocused()){end(false);return}
+    if(want&&restarts<60){restarts++;const again=n=>{if(!want||x.g!==gen)return;try{r.start()}catch{if(n<3){setTimeout(()=>again(n+1),300);return}end(true)}};again(0);return}
+    end(restarts>=60)};
+  const end=lost=>{if(x.g!==gen)return;const was=want&&!x.paused;want=false;x.dead=true;clearTimeout(x.keep);rec=null;S=null;setOn(false);if(lost&&was)say('音声入力が止まりました。続ける場合は、もう一度「音声入力」を押してください。',true)};
+  // 入力欄にキーボードが開いていると、iPhoneでは音声認識が止まりやすいため閉じる
+  const ae=document.activeElement;if(ae&&ae.closest?.('#secs')&&/^(TEXTAREA|INPUT)$/.test(ae.tagName))ae.blur();
+  want=true;restarts=0;
+  if(warm){x.keep=setTimeout(()=>{if(S===x&&x.paused)stopSR()},PAUSE_MS)}else{setOn('wait');say('マイクの準備中です。下の「準備中」が消えたら話してください。')}
+  try{r.start()}catch{if(!retry())srFail('この開き方ではボタンでの音声入力が使えません')}}
+// 止める：マイクの準備には時間がかかる（特にiPhone）ため、すぐには切らずに「一時停止」にする。
+// 一時停止中に聞こえた言葉は捨て、もう一度押すとすぐに聞き取りを再開する。
+// 一時停止が PAUSE_MS 続いたら、本当に止める（マイクを使い続けないため）
+const PAUSE_MS=60000;let lastUse=0;
+const fieldFocused=()=>{const a=document.activeElement;return !!(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName)&&a.closest('#secs'))};
+function pauseSR(){const x=S;if(!rec||!x)return;
+  // 聞き取り中だった文は、話し始めた項目に入れ、その結果は使い終わりにする（あとで確定が届いても二重に入らない）
+  commitPend(x);x.tk.forEach((v,i)=>x.fin.add(i));x.paused=true;lastUse=Date.now();
+  setOn(false);say('');
+  clearTimeout(x.keep);x.keep=setTimeout(()=>{if(S===x&&x.paused)stopSR()},PAUSE_MS)}
+function resumeSR(){const x=S;if(!rec||!x)return;clearTimeout(x.keep);x.paused=false;lastUse=Date.now();
+  const ae=document.activeElement;if(fieldFocused())ae.blur();
+  if(x.started){setOn('on');say('話してください。話している途中で項目をタップするか ‹ › を押すと、そこから先は選んだ項目に入ります。')}else setOn('wait')}
+// 本当に止める：ボタンはすぐに「● 音声入力」に戻す。確定の結果は裏で最大0.8秒待ち、届かなければ聞き取り中の文字を入れて締める
+function stopSR(){const r=rec,x=S;if(!r||!x)return;want=false;clearTimeout(x.keep);rec=null;S=null;gen++;setOn(false);say('');
+  if(x.paused){x.dead=true;try{r.abort()}catch{}return}
+  closing={r,s:x,t:setTimeout(finishClosing,800)};try{r.stop()}catch{finishClosing()}}
+mic.onclick=()=>{
+  if(rec&&S?.paused){resumeSR();return}
+  if(rec){if(S?.started)pauseSR();else stopSR();return}
+  if(SR&&!srOff){micRec=cur.id;lastUse=Date.now();startSR();return}
+  keyboardGuide(SR?'':'このブラウザにはボタンで使える音声認識がありません')};
+// 入力欄を選んで（キーボードで直すなど）から離れたとき、1分以内に音声入力を使っていれば、裏でマイクを準備し直す。
+// こうしておくと、入力欄の選択を外した直後に「● 音声入力」を押しても、すぐに聞き取れる
+$('#secs').addEventListener('focusout',()=>{setTimeout(()=>{if(fieldFocused()||rec||!SR||srOff||document.hidden)return;
+  if(Date.now()-lastUse>PAUSE_MS||location.hash!=='#record'&&location.hash!=='')return;micRec=cur.id;startSR(true)},0)});
+// アプリを閉じたとき（裏に回したとき）は本当に止める
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&S?.paused)stopSR()});
+// keep=true：聞き取り中の文字を今の記録に入れてから止める（新しい記録・終了・画面の切り替え）
+// keep=false：入れずに止める（項目のリセットなど、消したい操作のとき）
+function stopMic(keep){finishClosing();lastUse=0;if(!rec){return}want=false;clearTimeout(S?.keep);if(keep)commitPend();else if(S)S.pend='';if(S)S.dead=true;gen++;try{rec.abort()}catch{}rec=null;S=null;setOn(false)}
+// 音声入力中に項目をタップしたときは、キーボードを開かずに入力先だけを切り替える
+// （iPhoneはキーボードが開くと音声認識が止まり、切り替えた直後の言葉が文字にならないため）
+{let sx=0,sy=0;const pick=e=>{if(!rec||S?.paused)return null;const fd=e.target.closest('.fd[data-key]');return fd&&$('#secs').contains(fd)&&!e.target.closest('button,[data-reset]')?fd:null};
+  const go=fd=>{setActive(fd.dataset.key);const el=field(fd.dataset.key);if(document.activeElement===el)el.blur();say('入力先を「'+fname(fd.dataset.key)+'」にしました。そのまま話してください。')};
+  $('#secs').addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+  $('#secs').addEventListener('touchend',e=>{const fd=pick(e);if(!fd)return;const t=e.changedTouches[0];if(Math.abs(t.clientX-sx)>10||Math.abs(t.clientY-sy)>10)return;e.preventDefault();go(fd)});
+  $('#secs').addEventListener('mousedown',e=>{const fd=pick(e);if(!fd)return;e.preventDefault();go(fd)})}
+
+// ── ダイアログ・お知らせ ──
+function dialog({title,body,ok='OK',no='戻る',danger=false}){return new Promise(res=>{$('#dlgT').textContent=title;const b=$('#dlgB');b.innerHTML='';b.append(body);
+  const okB=$('#dlgOk'),noB=$('#dlgNo');okB.textContent=ok;noB.textContent=no;okB.style.background=danger?'var(--rec)':'';okB.style.borderColor=danger?'var(--rec)':'';
+  const m=$('#modal');m.hidden=false;okB.focus();const done=v=>{m.hidden=true;okB.onclick=noB.onclick=m.onkeydown=null;res(v)};
+  okB.onclick=()=>done(true);noB.onclick=()=>done(false);m.onkeydown=e=>{if(e.key==='Escape')done(false)}})}
+const html=s=>{const d=document.createElement('div');d.innerHTML=s;return d};
+let toastT=0;function toast(t,btn,fn){const el=$('#toast');$('#toastT').textContent=t;const b=$('#toastB');b.hidden=!btn;if(btn){b.textContent=btn;b.onclick=()=>{el.hidden=true;fn()}}el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,btn?4000:2500)}
+
+// ── 保存・新しい記録・終了 ──
+$('#saveBtn').onclick=async()=>{if(!hasContent(cur)){toast('まだ入力がありません。');return}
+  if(FSA&&!fh){if(!await connectNew()){saveNow(false);toast('この端末のブラウザにだけ保存しました。ダウンロードフォルダに保存するには、保存先のファイルを作ってください。');return}}
+  else if(FSA&&!fhOk)await reconnect();
+  saveNow(true);if(!FSA)downloadData()};
+$('#newRec').onclick=()=>{stopMic(true);const had=hasContent(cur);if(had)saveNow(false);cur=newRecord(cur);store.current=cur.id;persist();fillEditor();window.scrollTo(0,0);
+  toast(had?'前の記録は下書きとして「過去の記録」に保存しました。':'新しい記録を始めました。',had?'見る':null,()=>{location.hash='#history'})};
+$('#finBtn').onclick=async()=>{
+  if(!hasContent(cur)){toast('まだ入力がありません。');return}
+  stopMic(true);
+  const empty=visibleKeys().filter(k=>!(cur.f[k]||'').trim()&&k!=='know.tags').map(fname);
+  const knowReady=cur.formats.includes('know')&&(cur.f['know.title']||'').trim()&&(cur.f['know.scene']||'').trim()&&!cur.knowSaved;
+  const b=html(`<p style="margin:0 0 10px">終了すると記録が確定し、編集できなくなります。「過去の記録」でいつでも見られます。</p>
+   <p class="small" style="margin:0">作成：${esc(fmtD(cur.createdAt))}<br>形式：${esc(cur.formats.map(id=>FM[id].chip).join('、'))}</p>
+   ${empty.length?`<div class="banner">未入力の項目があります（このまま終了できます）：${esc(empty.join('、'))}</div>`:''}
+   ${knowReady?`<div class="banner" style="border-color:var(--know)">ナレッジ候補はまだ保存されていません。<label class="check"><input type="checkbox" id="finK"> 相談事例ナレッジにも保存する</label><label class="check"><input type="checkbox" id="finAnon"> 個人が特定されないことを確認しました</label></div>`:''}`);
+  if(!await dialog({title:'記録を終了しますか',body:b,ok:'終了して保存'}))return;
+  if(knowReady&&$('#finK',b).checked){if(!$('#finAnon',b).checked){toast('匿名化の確認がないため、ナレッジには保存しませんでした。')}else saveKnowledge(false)}
+  cur.status='done';cur.finishedAt=Date.now();cur.updatedAt=cur.finishedAt;upsert(cur);const done=cur.id;
+  cur=newRecord(cur);store.current=cur.id;persist();fillEditor();window.scrollTo(0,0);
+  toast('記録を終了しました。','過去の記録を見る',()=>{selId=done;location.hash='#history'})};
+
+// ── 項目ごとの 元に戻す（↶）・やり直す（↷）・リセット（↺） ──
+// 各項目が自分の履歴を持つ（記録ごと・最大100段階）。キーボード入力は手を止めてから0.7秒、音声入力は確定した文ごとにひと区切り
+const snap=()=>JSON.parse(JSON.stringify({f:cur.f,manual:cur.manual,knowSaved:!!cur.knowSaved}));
+let H={id:null,k:{}},typeT=0,typeK=null;
+const fval=k=>({v:cur.f[k]||'',m:!!cur.manual[k]});
+const same=(a,b)=>!!a&&!!b&&a.v===b.v&&a.m===b.m;
+function resetHist(){clearTimeout(typeT);typeT=0;typeK=null;H={id:cur.id,k:{}};toolsUI()}
+// 変える前の内容を履歴に置く（自動の下書きで中身が変わっていたら、その内容も1段階として残す）
+function base(k){if(H.id!==cur.id)resetHist();const h=H.k[k],now=fval(k);
+  if(!h){H.k[k]={stack:[now],idx:0};return}
+  if(!same(h.stack[h.idx],now)){h.stack=h.stack.slice(0,h.idx+1);h.stack.push(now);h.idx=h.stack.length-1}}
+function fRec(k){if(typeK===k){clearTimeout(typeT);typeT=0;typeK=null}if(H.id!==cur.id)resetHist();const h=H.k[k];if(!h){base(k);toolsUI();return}const now=fval(k);
+  if(!same(h.stack[h.idx],now)){h.stack=h.stack.slice(0,h.idx+1);h.stack.push(now);if(h.stack.length>101)h.stack.shift();h.idx=h.stack.length-1}toolsUI()}
+function flushType(){if(typeK)fRec(typeK)}
+function recSoon(k){if(typeK&&typeK!==k)fRec(typeK);clearTimeout(typeT);typeK=k;typeT=setTimeout(()=>fRec(k),700);toolsUI()}
+const canUndo=k=>typeK===k||(H.k[k]?.idx>0);
+const canRedo=k=>{const h=H.k[k];return !!h&&typeK!==k&&h.idx<h.stack.length-1};
+function toolsUI(){$$('#secs .ftools').forEach(t=>{const k=t.dataset.k,u=t.querySelector('[data-fundo]'),r=t.querySelector('[data-fredo]'),c=t.querySelector('[data-fclear]');
+  u.hidden=!canUndo(k);r.hidden=!canRedo(k);c.hidden=!(cur.f[k]||'').trim();t.hidden=u.hidden&&r.hidden&&c.hidden})}
+function commitEdit(){cur.updatedAt=Date.now();if(store.records.some(x=>x.id===cur.id))upsert(cur);store.current=cur.id;persist();fillEditor()}
+function applyF(k,e){if(active===k)stopMic();cur.f[k]=e.v;
+  if(k.startsWith('tanner.'))derive();else if(AUTOK.includes(k)){if(e.m)cur.manual[k]=true;else delete cur.manual[k]}
+  if(k.startsWith('know.'))cur.knowSaved=false;commitEdit();setActive(k)}
+function fUndo(k){flushType();const h=H.k[k];if(!h||h.idx<=0)return;h.idx--;applyF(k,h.stack[h.idx]);toolsUI()}
+function fRedo(k){flushType();const h=H.k[k];if(!h||h.idx>=h.stack.length-1)return;h.idx++;applyF(k,h.stack[h.idx]);toolsUI()}
+// PC：入力中の項目に対して Ctrl+Z（元に戻す）・Ctrl+Y / Ctrl+Shift+Z（やり直す）
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||$('#v-record').hidden||!$('#modal').hidden)return;if(e.target.closest?.('#hq,#kq'))return;
+  const c=e.key.toLowerCase();if(c==='z'&&!e.shiftKey){e.preventDefault();fUndo(active)}else if((c==='z'&&e.shiftKey)||c==='y'){e.preventDefault();fRedo(active)}});
+// 形式ごと・全部のリセットは、お知らせの「元に戻す」でまとめて戻せる（各項目の ↶ でも1項目ずつ戻せる）
+function batchReset(keys,after,msg){stopMic();flushType();const s=snap(),id=cur.id,ks=keys.filter(k=>(cur.f[k]||'').trim());ks.forEach(base);after();commitEdit();ks.forEach(fRec);
+  toast(msg,'元に戻す',()=>{if(cur.id!==id)return;flushType();const ch=KEYS.filter(k=>(s.f[k]||'')!==(cur.f[k]||''));ch.forEach(base);Object.assign(cur,JSON.parse(JSON.stringify(s)));commitEdit();ch.forEach(fRec);toast('元に戻しました。')})}
+
+// ── リセット（全部・形式ごと・項目ごと） ──
+$('#resetRec').onclick=async()=>{if(!hasContent(cur)){toast('まだ入力がありません。');return}
+  if(!await dialog({title:'この記録を全部リセットしますか',body:html('<p style="margin:0">入力した内容を<b>すべての形式で</b>空にして、まっさらな状態に戻します（記録の場面や選んだ形式はそのままです）。</p><p class="small" style="margin:8px 0 0">直後に出るお知らせの「元に戻す」か、各項目の「↶」で戻せます。</p>'),ok:'全部リセットする',danger:true}))return;
+  batchReset(KEYS,()=>{cur.f={};cur.manual={};cur.knowSaved=false},'全部リセットしました。');setActive(visibleKeys()[0]);window.scrollTo(0,0)};
+// 1項目だけ（確認なし。その項目の ↶ で戻せる）
+function clearField(k){if(!(cur.f[k]||'').trim())return;if(active===k)stopMic();flushType();base(k);cur.f[k]='';
+  if(k.startsWith('tanner.'))derive();else if(AUTOK.includes(k))cur.manual[k]=true;if(k.startsWith('know.'))cur.knowSaved=false;
+  commitEdit();fRec(k);setActive(k);toast('「'+fname(k)+'」をリセットしました。↶で戻せます。')}
+async function clearSec(id){const keys=KEYS.filter(k=>k.startsWith(id+'.'));
+  if(!keys.some(k=>(cur.f[k]||'').trim())){toast('この形式にはまだ入力がありません。');return}
+  const note=id==='tanner'?'タナーの4項目を空にします。タナーから自動で下書きした内容（手で直していない部分）も一緒に空になります。':'この形式の項目を空にします。'+(cur.auto?'リセットした項目は自動で下書きされなくなります（「自動の内容に戻す」で戻せます）。':'');
+  if(!await dialog({title:FM[id].name+'をリセットしますか',body:html(`<p style="margin:0">${note}</p><p class="small" style="margin:8px 0 0">直後に出るお知らせの「元に戻す」か、各項目の「↶」で戻せます。</p>`),ok:'リセットする',danger:true}))return;
+  const ks=id==='tanner'?[...keys,...AUTOK]:keys;
+  batchReset(ks,()=>{keys.forEach(k=>{cur.f[k]='';if(id!=='tanner'&&AUTOK.includes(k))cur.manual[k]=true});if(id==='tanner')derive();if(id==='know')cur.knowSaved=false},FM[id].name+'をリセットしました。')}
+
+// ── ナレッジ ──
+let db=null;
+function knowObj(){const k={};FM.know.fields.forEach(([f])=>k[f]=(cur.f['know.'+f]||'').trim());k.tags=k.tags.split(/[、,，\s]+/).map(x=>x.trim()).filter(Boolean).slice(0,8);return k}
+async function saveKnowledge(fromBtn){const st=$('#kSt');const k=knowObj();
+  if(!k.title||!k.scene){st.textContent='タイトルと「どんな場面で」を入れてください。';return false}
+  if(fromBtn&&!$('#anonOk').checked){st.textContent='個人が特定されないことの確認にチェックを入れてください。';return false}
+  const now=Date.now();const item={...k,id:'k'+now.toString(36),recordId:cur.id,createdAt:now,date:`${new Date(now).getFullYear()}年${new Date(now).getMonth()+1}月`};
+  const i=store.knowledge.findIndex(x=>x.recordId===cur.id);if(i<0)store.knowledge.unshift(item);else store.knowledge[i]={...item,id:store.knowledge[i].id};
+  cur.knowSaved=true;upsert(cur);persist();$('#kSaved').textContent='保存済み';st.textContent='「ナレッジ」画面に追加しました。';
+  if(db&&$('#teamOn').checked){try{await db.collection('knowledge').add({title:k.title,scene:k.scene,dilemma:k.dilemma,consulted:k.consulted,decision:k.decision,learning:k.learning,tags:k.tags,date:item.date,createdAt:now});st.textContent+=' チームの共有ナレッジにも保存しました。'}catch(e){st.textContent+=' チームへの保存はできませんでした。'}}
+  renderK();return true}
+$('#saveK').onclick=()=>saveKnowledge(true);
+const KL=FM.know.fields.filter(([f])=>!['title','tags'].includes(f));
+const kCard=(k,del)=>`<article class="kc"><h3>${esc(k.title||'（タイトルなし）')}</h3><dl>${KL.map(([f,l])=>k[f]?`<dt>${esc(l)}</dt><dd>${esc(k[f])}</dd>`:'').join('')}</dl><div class="ktags">${(k.tags||[]).map(t=>`<span>${esc(t)}</span>`).join('')}</div><div class="row" style="justify-content:space-between;margin-top:10px"><span class="small">${esc(k.date||'')}</span>${del?`<button class="ghost danger" data-kdel="${esc(k.id)}">削除</button>`:''}</div></article>`;
+let kTag=null;
+function renderK(){const q=$('#kq').value.trim();const all=store.knowledge;const tags=[...new Set(all.flatMap(k=>k.tags||[]))];if(kTag&&!tags.includes(kTag))kTag=null;
+  $('#kTags').innerHTML=tags.map(t=>`<button class="tchip" aria-pressed="${t===kTag}" data-tag="${esc(t)}">${esc(t)}</button>`).join('');
+  const list=all.filter(k=>(!kTag||(k.tags||[]).includes(kTag))&&(!q||JSON.stringify(k).includes(q)));
+  $('#kList').innerHTML=!all.length?'<div class="empty">まだ事例はありません。<br>記録で「ナレッジ候補」の形式を選び、「相談事例ナレッジに保存」を押すと、ここにたまっていきます。</div>':!list.length?'<div class="empty">条件に合う事例はありません。</div>':list.map(k=>kCard(k,true)).join('')}
+$('#kTags').onclick=e=>{const b=e.target.closest('[data-tag]');if(!b)return;kTag=kTag===b.dataset.tag?null:b.dataset.tag;renderK()};
+$('#kq').oninput=renderK;
+$('#kList').onclick=async e=>{const b=e.target.closest('[data-kdel]');if(!b)return;if(!await dialog({title:'この事例を削除しますか',body:html('<p style="margin:0">この端末のナレッジから削除します。元に戻せません。</p>'),ok:'削除する',danger:true}))return;
+  store.knowledge=store.knowledge.filter(k=>k.id!==b.dataset.kdel);persist();renderK()};
+use('db').then(d=>{if(!d)return;db=d;$('#teamWrap').hidden=false;$('#teamBox').hidden=false;const st=$('#teamSt');st.textContent='読み込み中…';
+  const tm=setTimeout(()=>st.textContent='共有ナレッジに接続できていません。',10000);
+  d.collection('knowledge').orderBy('createdAt','desc').limit(300).onSnapshot(s=>{const l=s.docs.map(x=>x.data());if(!s.metadata?.fromCache){clearTimeout(tm);st.textContent=l.length?l.length+'件':'まだありません。'}$('#teamList').innerHTML=l.map(k=>kCard(k,false)).join('')},e=>{clearTimeout(tm);st.textContent='読み込めませんでした。'})});
+
+// ── 過去の記録 ──
+let hF='all',selId=null;
+const preview=r=>{for(const k of ['tanner.N','soap.S','soap.O','sbar.S','know.title','tanner.I']){const v=(r.f[k]||'').trim();if(v)return v.replace(/\s+/g,' ').slice(0,60)}return '（内容なし）'};
+function renderH(){const q=$('#hq').value.trim();
+  const list=store.records.filter(r=>hasContent(r)&&(hF==='all'||r.status===hF)&&(!q||JSON.stringify(r.f).includes(q)||r.scene.includes(q)||r.sym.includes(q))).sort((a,b)=>b.createdAt-a.createdAt);
+  $('#hList').innerHTML=!list.length?'<li class="empty">まだ記録はありません。</li>':list.map(r=>`<li><button class="hitem" data-id="${esc(r.id)}" aria-current="${r.id===selId}">
+   <span class="row" style="justify-content:space-between"><span class="when">${esc(fmtD(r.createdAt))}</span><span class="tag ${r.status==='draft'?'draft':''}">${r.status==='draft'?'下書き':'終了'}</span></span>
+   <span class="small">${esc(r.scene)}・${esc(r.sym)}</span><span class="prev">${esc(preview(r))}</span></button></li>`).join('');
+  renderDetail()}
+function renderDetail(){const el=$('#hDetail');const r=store.records.find(x=>x.id===selId);$('#hist').classList.toggle('showing',!!r);
+  if(!r){el.innerHTML='<div class="empty" style="border:0">一覧から記録を選ぶと、ここに表示されます。</div>';return}
+  const secs=FMT.filter(f=>f.fields.some(([k])=>(r.f[f.id+'.'+k]||'').trim())).map(f=>`<div class="ro" style="--c:var(${f.c})"><div class="row" style="justify-content:space-between"><h3>${f.name}</h3>${f.id!=='know'?`<button class="ghost" data-hcopy="${f.id}">コピー</button>`:''}</div><dl>${f.fields.map(([k,l])=>{const v=(r.f[f.id+'.'+k]||'').trim();return v?`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`:''}).join('')}</dl></div>`).join('');
+  el.innerHTML=`<button class="ghost back" id="hBack">‹ 一覧に戻る</button>
+   <div class="row" style="justify-content:space-between;margin-top:6px"><h2>${esc(fmtD(r.createdAt))}</h2><span class="tag ${r.status==='draft'?'draft':''}">${r.status==='draft'?'下書き':'終了'}</span></div>
+   <p class="small" style="margin:4px 0 0">${esc(r.scene)}・主な症状：${esc(r.sym)}・SBARの報告先：${esc(r.to)}<br>${r.status==='done'?'終了：'+esc(fmtD(r.finishedAt)):'最終保存：'+esc(fmtD(r.updatedAt))}</p>
+   ${secs||'<p class="small">内容がありません。</p>'}
+   ${secs?`<div class="exp"><span class="lbl">この記録を書き出す（ほかのPCで記録するときに）</span><div class="row"><button data-exp="file">テキストで保存</button>${canShareFiles?'<button data-exp="share">共有（メール・AirDropなど）</button>':''}<button data-exp="copy">全文をコピー</button><button data-exp="print">印刷・PDF</button></div><p class="small" style="margin:6px 0 0">${SAVE_WHERE}</p></div>`:''}
+   <div class="row" style="margin-top:16px">${r.status==='draft'?'<button class="pri" id="hOpen">続きを書く</button>':'<button id="hDup">この内容をもとに新しい記録を作る</button>'}<button class="ghost danger" id="hDel">削除</button></div>`}
+$('#hList').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;selId=b.dataset.id;renderH();$('#hDetail').scrollIntoView({block:'start'})};
+$('#hFilter').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;hF=b.dataset.f;$$('#hFilter button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderH()};
+$('#hq').oninput=renderH;
+$('#hDetail').onclick=async e=>{const r=store.records.find(x=>x.id===selId);if(!r)return;const t=e.target;
+  if(t.closest('#hBack')){selId=null;renderH();return}
+  const c=t.closest('[data-hcopy]');if(c){copySec(c.dataset.hcopy,r);return}
+  const x=t.closest('[data-exp]');if(x){const m=x.dataset.exp,name=`訪問看護記録_${stamp(r.createdAt)}.txt`;
+    if(m==='copy'){try{await navigator.clipboard.writeText(recordText(r));toast('記録の全文をコピーしました。')}catch{toast('コピーできませんでした。')}}
+    else if(m==='print')window.print();
+    else outFile(name,recordText(r),'text/plain',m==='share');return}
+  if(t.closest('#hOpen')){if(cur.id!==r.id&&hasContent(cur))saveNow(false);cur=r;store.current=r.id;persist();fillEditor();location.hash='#record';return}
+  if(t.closest('#hDup')){if(hasContent(cur))saveNow(false);const n=newRecord(r);n.f={...r.f};n.manual={...r.manual};cur=n;fillEditor();location.hash='#record';toast('もとの記録の内容をコピーして、新しい下書きを作りました。');return}
+  if(t.closest('#hDel')){if(!await dialog({title:'この記録を削除しますか',body:html(`<p style="margin:0">${esc(fmtD(r.createdAt))} の記録を削除します。元に戻せません。</p>`),ok:'削除する',danger:true}))return;
+    store.records=store.records.filter(x=>x.id!==r.id);if(cur.id===r.id){cur=newRecord(r);fillEditor()}selId=null;persist();renderH();toast('削除しました。')}};
+// ── 書き出し（読みやすいテキスト・Excel用CSV） ──
+const canShareFiles=(()=>{try{return !!navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.txt',{type:'text/plain'})]})}catch{return false}})();
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const AND=/Android/.test(navigator.userAgent);
+const SAVE_WHERE=IOS?'iPhone・iPadの保存先：「ファイル」アプリの「ダウンロード」。「共有」からメールやAirDropでPCに送れます。':AND?'Androidの保存先：「Files」アプリなどの「Download（ダウンロード）」フォルダ。「共有」からメールなどでPCに送れます。':'保存先：ダウンロードフォルダ。';
+const stamp=ts=>{const d=new Date(ts);return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`};
+function recordText(r){
+  const head=['訪問看護 記録','作成：'+fmtD(r.createdAt)+(r.status==='done'&&r.finishedAt?'　終了：'+fmtD(r.finishedAt):'　（下書き）'),'場面：'+r.scene+'　主な症状：'+r.sym];
+  const body=FMT.map(f=>{const ls=f.fields.map(([k,l])=>[l,(r.f[f.id+'.'+k]||'').trim()]).filter(x=>x[1]);if(!ls.length)return '';
+    return '■ '+f.name+(f.id==='sbar'?'（'+r.to+'への報告）':'')+'\n'+ls.map(([l,v])=>'【'+l+'】\n'+v).join('\n')}).filter(Boolean);
+  return head.join('\n')+'\n\n'+body.join('\n\n')+'\n'}
+const csvCell=v=>{v=String(v??'');return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function recordsCSV(list){const keys=KEYS.filter(k=>list.some(r=>(r.f[k]||'').trim()));
+  const rows=[['作成日時','終了日時','場面','主な症状','SBARの報告先',...keys.map(fname)]];
+  list.forEach(r=>rows.push([fmtD(r.createdAt),r.finishedAt?fmtD(r.finishedAt):'',r.scene,r.sym,r.to,...keys.map(k=>(r.f[k]||'').trim())]));
+  return rows.map(x=>x.map(csvCell).join(',')).join('\r\n')+'\r\n'}
+// Windowsのメモ帳・Excelで文字化けしないよう、BOM付きUTF-8・改行CRLFで作る
+async function outFile(name,text,mime,share){
+  const body=mime==='text/csv'?text:text.replace(/\r?\n/g,'\r\n');
+  const blob=new Blob(['\ufeff'+body],{type:mime+';charset=utf-8'});
+  if(share&&canShareFiles){try{await navigator.share({files:[new File([blob],name,{type:mime})],title:name});return}catch(e){if(e?.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  toast(IOS?'保存しました（「ファイル」アプリの「ダウンロード」）。':AND?'保存しました（「Download」フォルダ）。':'ダウンロードフォルダに保存しました。')}
+function bulkList(){const per=$('#bPer').value,now=new Date();let from=0,to=Infinity;
+  if(per==='7')from=Date.now()-7*864e5;else if(per==='month')from=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+  else if(per==='prev'){from=new Date(now.getFullYear(),now.getMonth()-1,1).getTime();to=new Date(now.getFullYear(),now.getMonth(),1).getTime()}
+  return store.records.filter(r=>r.status==='done'&&hasContent(r)).filter(r=>{const t=r.finishedAt||r.createdAt;return t>=from&&t<to}).sort((a,b)=>a.createdAt-b.createdAt)}
+function bulkOut(share){const list=bulkList(),st=$('#bSt');if(!list.length){st.textContent='この期間に終了した記録はありません。';return}
+  const csv=$('#bFmt').value==='csv',name=`訪問看護記録_${list.length}件_${stamp(Date.now())}.${csv?'csv':'txt'}`;
+  const text=csv?recordsCSV(list):list.map(recordText).join('\n――――――――――――――――――――\n\n');
+  outFile(name,text,csv?'text/csv':'text/plain',share);st.textContent=`${list.length}件を書き出しました。ファイルには記録の内容がそのまま入ります。送るときは施設の規程に従ってください。`}
+$('#bSave').onclick=()=>bulkOut(false);$('#bShare').onclick=()=>bulkOut(true);$('#bShare').hidden=!canShareFiles;
+// データの管理
+$('#exportBtn').onclick=()=>{downloadData();$('#manageSt').textContent='ダウンロードフォルダに書き出しました（保存されない場合は、この画面では書き出しが使えません）。'};
+$('#importIn').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
+  try{const n=mergeData(JSON.parse(await file.text()));persist();renderH();renderK();$('#manageSt').textContent=`${n}件の記録を読み込みました。`}catch{$('#manageSt').textContent='読み込めませんでした。このアプリで書き出したファイルを選んでください。'}};
+function mergeData(o){if(!o||o.app!=='houkan-kiroku'||!Array.isArray(o.records))throw new Error('format');let n=0;
+    o.records.forEach(x=>{if(!x||typeof x.id!=='string'||!x.f||typeof x.f!=='object')return;
+      const base=newRecord();const f={};Object.entries(x.f).forEach(([k,v])=>{if(KEYS.includes(k)&&v!=null)f[k]=String(v)});
+      const r={...base,...x,f,manual:x.manual&&typeof x.manual==='object'?x.manual:{},scene:String(x.scene||base.scene),sym:SYM[x.sym]?x.sym:base.sym,to:String(x.to||base.to),
+        formats:Array.isArray(x.formats)&&x.formats.some(id=>FM[id])?FMT.map(d=>d.id).filter(id=>x.formats.includes(id)):base.formats,status:x.status==='done'?'done':'draft',
+        createdAt:Number(x.createdAt)||Date.now(),updatedAt:Number(x.updatedAt)||Date.now()};const i=store.records.findIndex(x=>x.id===r.id);if(i<0){store.records.push(r);n++}else if((r.updatedAt||0)>(store.records[i].updatedAt||0)){store.records[i]=r;n++}});
+    (o.knowledge||[]).forEach(k=>{if(k&&typeof k.id==='string'&&!store.knowledge.some(x=>x.id===k.id)){const n={id:k.id,recordId:String(k.recordId||''),createdAt:Number(k.createdAt)||Date.now(),date:String(k.date||''),tags:Array.isArray(k.tags)?k.tags.map(String):[]};
+      FM.know.fields.forEach(([f])=>{if(f!=='tags')n[f]=String(k[f]||'')});store.knowledge.push(n)}});
+    return n}
+$('#wipeBtn').onclick=async()=>{if(!await dialog({title:'すべてのデータを削除しますか',body:html('<p style="margin:0">この端末に保存した記録とナレッジをすべて削除します。保存先のファイルがある場合は、その中身も空になります。元に戻せません。必要なら先に「ダウンロードフォルダに書き出す」でバックアップしてください。</p>'),ok:'すべて削除',danger:true}))return;
+  store={records:[],knowledge:[],current:null};persist();cur=newRecord();fillEditor();selId=null;renderH();renderK();toast('すべて削除しました。')};
+
+// ── AIで整える（任意） ──
+function piiCheck(t){const hits=[];
+  if(/0\d{1,4}[-ー－]?\d{1,4}[-ー－]?\d{3,4}/.test(t))hits.push('電話番号らしき数字');
+  if(/(19|20)\d{2}[\/年\-.]\s*\d{1,2}[\/月\-.]\s*\d{1,2}|(昭和|平成|令和)\s*\d+\s*年/.test(t))hits.push('日付・生年月日らしき記載');
+  if(/[一-龥ァ-ン]{1,4}(様|さま|さん)(?![子々])/.test(t.replace(/(ヘルパー|ケアマネ|看護師|薬剤師|奥|娘|息子|お嫁)さん|皆様/g,'')))hits.push('「〇〇様／さん」の呼び名');
+  if(/(患者ID|ID|カルテ番号|保険者番号|被保険者)\s*[:：]?\s*\d{4,}/i.test(t))hits.push('IDや番号');
+  if(/[都道府県市区町村]\S{0,6}\d+[-ー－丁目番地]/.test(t))hits.push('住所らしき記載');
+  return hits}
+let piiOk=false,ctl=null;const genBtn=$('#gen'),gs=$('#genStatus');
+$('#aiOn').onchange=e=>{genBtn.disabled=!e.target.checked;if(!e.target.checked)ctl?.abort()};
+genBtn.onclick=async()=>{if(!$('#aiOn').checked)return;
+  const parts=visibleKeys().filter(k=>(cur.f[k]||'').trim()).map(k=>`【${fname(k)}】\n${cur.f[k].trim()}`).join('\n\n');
+  if(parts.length<20){gs.textContent='もう少し内容を入れてください。';return}
+  const hits=piiCheck(parts);
+  if(hits.length&&!piiOk){const w=$('#pii');w.hidden=false;w.innerHTML='';const p=document.createElement('p');p.style.margin='0 0 8px';p.textContent='個人を特定できる情報が含まれているかもしれません：'+hits.join('、')+'。消すか記号に置き換えてから進めてください。';const b=document.createElement('button');b.textContent='確認した。このまま進める';b.onclick=()=>{piiOk=true;w.hidden=true;genBtn.click()};w.append(p,b);return}
+  const sample=await use('sample');if(!sample){gs.textContent='この画面ではAIが使えません（ページを公開し、claude.aiで開いたときに使えます）。';return}
+  const prompt=`あなたは訪問看護の記録を支援するアシスタントです。以下は訪問看護師が話した記録の文字起こしです（場面：${cur.scene}、主な症状：${cur.sym}）。タナーの臨床判断モデル（気づき・解釈・反応・省察）の項目を含むことがあります。
+次の規則を守り、JSONだけで答えてください。
+- 話に出ていない事実を推測で足さない。足りない情報は "missing" に短く挙げる。
+- 氏名・日付・住所・電話番号・施設名などの個人を特定しうる情報は出力に含めず、「80代女性」のように一般化する。
+- 数値と単位は正確に書き写す。看護記録として簡潔な文体で書く。
+- SOAPはカルテ用。気づき→S・O、解釈→A、反応→P を目安にする。
+- SBARは「${cur.to}」への報告用（です・ます調、口頭でも読み上げられる長さ）。
+- knowledge は相談事例のナレッジ。省察を learning に生かし、個人が特定されないよう場面を抽象化する。
+形式：{"soap":{"S":"","O":"","A":"","P":""},"sbar":{"S":"","B":"","A":"","R":""},"knowledge":{"title":"","scene":"","dilemma":"","consulted":"","decision":"","learning":"","tags":["2〜5個の短いタグ"]},"missing":["不足情報"]}
+
+${parts}`;
+  ctl=new AbortController();genBtn.disabled=true;$('#stopGen').hidden=false;gs.textContent='AIが整えています…（20秒ほどかかります）';
+  try{const r=await sample.json(prompt,{signal:ctl.signal,modelTier:'default'});if(!r||!r.soap||!r.sbar)throw{message:'形式が違う答えが返りました。もう一度お試しください。'};
+    const put=(k,v)=>{if(!v)return;base(k);cur.f[k]=String(v);cur.manual[k]=true;field(k).value=cur.f[k];fRec(k)};
+    FM.soap.fields.forEach(([k])=>put('soap.'+k,r.soap[k]));FM.sbar.fields.forEach(([k])=>put('sbar.'+k,r.sbar[k]));
+    const kn=r.knowledge||{};['title','scene','dilemma','consulted','decision','learning'].forEach(f=>put('know.'+f,kn[f]));put('know.tags',(kn.tags||[]).join('、'));
+    ['soap','sbar','know'].forEach(id=>{if(!cur.formats.includes(id))cur.formats.push(id)});cur.formats=FMT.map(f=>f.id).filter(x=>cur.formats.includes(x));
+    fillVisibility();badges();saveNow(false);gs.textContent='AIで整えました。'+((r.missing||[]).length?'足りなかった情報：'+r.missing.join('／'):'')+' 内容を確認・修正してから使ってください。'}
+  catch(e){gs.textContent=e?.code==='not_granted'?'AIの利用が許可されませんでした。':e?.name==='AbortError'||e?.code==='aborted'?'中止しました。':'うまくいきませんでした：'+(e?.message||'不明なエラー')}
+  finally{genBtn.disabled=!$('#aiOn').checked;$('#stopGen').hidden=true}};
+$('#stopGen').onclick=()=>ctl?.abort();
+
+// ── 画面の切り替え ──
+function route(){const h=(location.hash||'#record').slice(1);const v=['record','history','knowledge'].includes(h)?h:'record';
+  $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+  $$('.nav a,.tabbar a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#actions').style.display=v==='record'?'':'none';
+  if(v==='history')renderH();if(v==='knowledge')renderK();if(v!=='record')stopMic(true)}
+addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
+
+storeWarn();fillEditor();resetHist();route();fileUI();setOn(false);
+if(!window.claude)$('#aiBox').hidden=true;
+// ── アプリとして使う（ホーム画面・デスクトップに置く） ──
+// https で開いたときだけ有効。オフラインでも開けるよう、画面ファイルを端末に保存する。
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  const hadCtl=!!navigator.serviceWorker.controller;let reloading=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl||reloading)return;reloading=true;if(hasContent(cur))saveNow(false);try{sessionStorage.setItem('hk-updated','1')}catch{}location.reload()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update?.();document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update?.()})}).catch(()=>{});
+  try{if(sessionStorage.getItem('hk-updated')){sessionStorage.removeItem('hk-updated');setTimeout(()=>toast('アプリを新しい版に更新しました。'),600)}}catch{}}
+let instEv=null;const instBtn=$('#installBtn');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;instBtn.hidden=false});
+instBtn.onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch{}instEv=null;instBtn.hidden=true};
+addEventListener('appinstalled',()=>{instBtn.hidden=true;toast('アプリとしてインストールしました。デスクトップやホーム画面から開けます。')});
+
+if(FSA)idbGet('file').then(async h=>{if(!h||typeof h.queryPermission!=='function')return;fh=h;try{fhOk=(await h.queryPermission({mode:'readwrite'}))==='granted'}catch{fhOk=false}fileUI()});
+if(hasContent(cur))toast('前回の下書きを開きました。');
+}
+</script>
